@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.UI;
@@ -190,17 +190,21 @@ internal class SaveLocationService : ObservableRecipient, ISaveLocationService
 
         // get subfolder name
         string? subfolderName = null;
-        switch (SettingsService.SettingSubfolderNamingPattern)
+        if (SettingsService.SettingUseSubfolder)
         {
-            case SettingSubfolderNamingPattern.Date:
-                subfolderName = ItemNamingStatics.FolderDatePattern.GenerateResult(scanOptions, false);
-                break;
-            case SettingSubfolderNamingPattern.FileType:
-                subfolderName = ItemNamingStatics.FolderFileTypePattern.GenerateResult(scanOptions, false);
-                break;
-            case SettingSubfolderNamingPattern.Custom:
-                subfolderName = SettingsService.CustomSubfolderNamingPattern.GenerateResult(scanOptions, false);
-                break;
+            ScanOptions subfolderScanOptions = existingProject?.CreationScanOptions ?? scanOptions;
+            switch (SettingsService.SettingSubfolderNamingPattern)
+            {
+                case SettingSubfolderNamingPattern.Date:
+                    subfolderName = ItemNamingStatics.FolderDatePattern.GenerateResult(subfolderScanOptions, false);
+                    break;
+                case SettingSubfolderNamingPattern.FileType:
+                    subfolderName = ItemNamingStatics.FolderFileTypePattern.GenerateResult(subfolderScanOptions, false);
+                    break;
+                case SettingSubfolderNamingPattern.Custom:
+                    subfolderName = SettingsService.CustomSubfolderNamingPattern.GenerateResult(subfolderScanOptions, false);
+                    break;
+            }
         }
 
         // determine final file name
@@ -221,16 +225,23 @@ internal class SaveLocationService : ObservableRecipient, ISaveLocationService
                     return new SaveOptions(fixedSaveLocation, subfolderName, fileName, false);
 
             case SettingSaveLocationType.AskBeforeNewProject:
+                // keep the project's folder, unless it needs one but has none yet (e.g. it was created in another mode)
                 if (existingProject != null)
                 {
                     if (existingProject is PdfProject pdfProject)
-                        return new SaveOptions(pdfProject.TargetFolder!, subfolderName, fileName, false);
+                    {
+                        if (!forceTargetFolder || pdfProject.TargetFolder != null)
+                            return new SaveOptions(pdfProject.TargetFolder, null, fileName, false);
+                    }
                     else if (existingProject.Pages[0] is ImagePage imagePage)
-                        return new SaveOptions(imagePage.TargetFolder, subfolderName, fileName, false);
+                    {
+                        if (!forceTargetFolder || imagePage.TargetFolder != null)
+                            return new SaveOptions(imagePage.TargetFolder, null, fileName, false);
+                    }
                 }
 
-                // ask user for location
-                SaveOptions? result = await Messenger.Send(new ShowSaveOptionsDialogMessage(scanOptions, existingProject, null, existingFileCount)).Response;
+                // ask user for location, keeping an existing project's name
+                SaveOptions? result = await Messenger.Send(new ShowSaveOptionsDialogMessage(scanOptions, existingProject, desiredFileDisplayName, existingFileCount)).Response;
                 if (result?.TargetFolder != null)
                     TrackRecentlyUsedFolder(result.TargetFolder);
                 return result;
@@ -241,12 +252,12 @@ internal class SaveLocationService : ObservableRecipient, ISaveLocationService
                     if (existingProject is PdfProject pdfProject)
                     {
                         if (!forceTargetFolder || pdfProject.TargetFolder != null)
-                            return new SaveOptions(pdfProject.TargetFolder, subfolderName, fileName, false);
+                            return new SaveOptions(pdfProject.TargetFolder, null, fileName, false);
                     }
                     else if (existingProject.Pages[0] is ImagePage imagePage)
                     {
                         if (!forceTargetFolder || imagePage.TargetFolder != null)
-                            return new SaveOptions(imagePage.TargetFolder, subfolderName, fileName, false);
+                            return new SaveOptions(imagePage.TargetFolder, null, fileName, false);
                     }
                 }
 
@@ -269,17 +280,17 @@ internal class SaveLocationService : ObservableRecipient, ISaveLocationService
                 {
                     if (scanOptions.TargetFormat == TargetFormat.PDF)
                     {
-                        return new SaveOptions(null, subfolderName, fileName, SettingsService.SettingGenerateFileNameWithAI);
+                        return new SaveOptions(null, null, fileName, SettingsService.SettingGenerateFileNameWithAI);
                     }
                     else
                     {
-                        return new SaveOptions(null, subfolderName, fileName, false);
+                        return new SaveOptions(null, null, fileName, false);
                     }
                 }
 
             case SettingSaveLocationType.AskEveryTime:
-                // ask user for location
-                result = await Messenger.Send(new ShowSaveOptionsDialogMessage(scanOptions, existingProject, null, existingFileCount)).Response;
+                // ask user for location, keeping an existing project's name
+                result = await Messenger.Send(new ShowSaveOptionsDialogMessage(scanOptions, existingProject, desiredFileDisplayName, existingFileCount)).Response;
                 if (result?.TargetFolder != null)
                     TrackRecentlyUsedFolder(result.TargetFolder);
                 return result;

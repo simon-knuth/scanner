@@ -818,6 +818,7 @@ partial class ProjectViewModel : ObservableRecipient, IDisposable
                 true, viewDispatcherQueue!, true, pdfProject.FileNameInfo.DesiredDisplayName);
             if (saveOptions == null)
                 return;
+            StorageFolder? targetFolder = await saveOptions.GetFinalTargetFolderAsync();
 
             // show loading dialog
             TaskCompletionSource tcs = new();
@@ -835,7 +836,7 @@ partial class ProjectViewModel : ObservableRecipient, IDisposable
                     else if (page is PdfPage pdfPage)
                         pages.Add(page, new PdfProjectSnapshotPage(pdfProject.SourceFile!.File, pdfPage.IndexInPdf, ImageFilter.None, AppConfig.DefaultBrightness, AppConfig.DefaultContrast, []));
                 }
-                await PdfProject.CreatePdfFromPagesAsync(pages, null, saveOptions.FileName, saveOptions.TargetFolder, SettingsService.SettingOcrPdfs, viewDispatcherQueue!);
+                await PdfProject.CreatePdfFromPagesAsync(pages, null, saveOptions.FileName, targetFolder, SettingsService.SettingOcrPdfs, viewDispatcherQueue!);
 
                 SentryService?.TrackEvent(AnalyticsEvent.ExportPagesFromPdf, new Dictionary<string, string>
                 {
@@ -854,7 +855,7 @@ partial class ProjectViewModel : ObservableRecipient, IDisposable
                     else if (page is PdfPage pdfPage)
                         pages.Add(page, new PdfProjectSnapshotPage(pdfProject.SourceFile!.File, pdfPage.IndexInPdf, ImageFilter.None, AppConfig.DefaultBrightness, AppConfig.DefaultContrast, []));
 
-                    await PdfProject.CreatePdfFromPagesAsync(pages, null, saveOptions.FileName, saveOptions.TargetFolder, SettingsService.SettingOcrPdfs, viewDispatcherQueue!);
+                    await PdfProject.CreatePdfFromPagesAsync(pages, null, saveOptions.FileName, targetFolder, SettingsService.SettingOcrPdfs, viewDispatcherQueue!);
                 }
 
                 SentryService?.TrackEvent(AnalyticsEvent.ExportPagesFromPdf, new Dictionary<string, string>

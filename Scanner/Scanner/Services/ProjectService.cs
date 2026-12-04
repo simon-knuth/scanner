@@ -338,10 +338,11 @@ internal partial class ProjectService : ObservableRecipient, IProjectService
             ProjectBase? project = null;
             await Task.Run(async () =>
             {
+                StorageFolder? targetFolder = await saveOptions.GetFinalTargetFolderAsync();
                 switch (scanOptions.TargetFormat)
                 {
                     case TargetFormat.PDF:
-                        PdfProjectCreationData pdfCreationData = new(null, files, saveOptions.FileName!, saveOptions.TargetFolder, scanOptions, false);
+                        PdfProjectCreationData pdfCreationData = new(null, files, saveOptions.FileName!, targetFolder, scanOptions, false);
                         project = await pdfCreationData.CreateProjectAsync(false, uiDispatcherQueue);
                         break;
                     case TargetFormat.JPG:
@@ -356,7 +357,7 @@ internal partial class ProjectService : ObservableRecipient, IProjectService
                             fileData.Add((file, saveOptions.FileName, null));
                         }
 
-                        MultiFileProjectCreationData projectCreationData = new(null,fileData, scanOptions.TargetFormat, saveOptions.TargetFolder, scanOptions, false);
+                        MultiFileProjectCreationData projectCreationData = new(null,fileData, scanOptions.TargetFormat, targetFolder, scanOptions, false);
                         project = await projectCreationData.CreateProjectAsync(false, uiDispatcherQueue);
                         break;
                     default:
@@ -496,17 +497,18 @@ internal partial class ProjectService : ObservableRecipient, IProjectService
             cancellationToken.ThrowIfCancellationRequested();
             CurrentScanState = ScanState.Processing;
             LogService?.Log.Information("Adding {PageCount} scanned page(s) to the project", files.Count);
+            StorageFolder? targetFolder = saveOptions != null ? await saveOptions.GetFinalTargetFolderAsync() : null;
             List<ProjectFileInsertion> insertions = new();
             for (int i = 0; i < files.Count; i++)
             {
                 if (scanOptions.ScanMergeConfig == null)
                 {
-                    insertions.Add(new ProjectFileInsertion(files[i], CurrentProject.Pages.Count + i, saveOptions?.FileName, saveOptions?.TargetFolder, scanOptions.GetBaseFilter(), scanOptions.GetFilter(), scanOptions.Brightness, scanOptions.Contrast));
+                    insertions.Add(new ProjectFileInsertion(files[i], CurrentProject.Pages.Count + i, saveOptions?.FileName, targetFolder, scanOptions.GetBaseFilter(), scanOptions.GetFilter(), scanOptions.Brightness, scanOptions.Contrast));
                 }
                 else
                 {
                     insertions.Add(new ProjectFileInsertion(files[i], GetNewIndexAccordingToMergeConfig(scanOptions.ScanMergeConfig, i, files.Count, true),
-                        saveOptions?.FileName, saveOptions?.TargetFolder, scanOptions.GetBaseFilter(), scanOptions.GetFilter(), scanOptions.Brightness, scanOptions.Contrast));
+                        saveOptions?.FileName, targetFolder, scanOptions.GetBaseFilter(), scanOptions.GetFilter(), scanOptions.Brightness, scanOptions.Contrast));
                 }
             }
             IProjectAction action = new AddFilesAction(insertions, false);

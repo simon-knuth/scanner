@@ -235,7 +235,7 @@ internal class SettingsService : ObservableObject, ISettingsService
 
     public bool SettingUseSubfolder
     {
-        get => GetSetting<bool>(nameof(SettingUseSubfolder), true);
+        get => GetSetting<bool>(nameof(SettingUseSubfolder), false);
         set => SetSetting(nameof(SettingUseSubfolder), value);
     }
 

@@ -86,4 +86,17 @@ public interface ISaveLocationService
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // MISCELLANEOUS ////////////////////////////////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-public record SaveOptions(StorageFolder? TargetFolder, string? SubfolderName, string? FileName, bool GenerateAIFileName);    
+public record SaveOptions(StorageFolder? TargetFolder, string? SubfolderName, string? FileName, bool GenerateAIFileName)
+{
+    /// <summary>
+    ///     Gets the folder to save to: <see cref="TargetFolder"/>, or its subfolder <see cref="SubfolderName"/> if set, which
+    ///     is created if needed.
+    /// </summary>
+    public async Task<StorageFolder?> GetFinalTargetFolderAsync()
+    {
+        if (TargetFolder == null || SubfolderName == null)
+            return TargetFolder;
+
+        return await TargetFolder.CreateFolderAsync(SubfolderName, CreationCollisionOption.OpenIfExists);
+    }
+}    

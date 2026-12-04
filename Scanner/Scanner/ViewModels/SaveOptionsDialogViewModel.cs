@@ -231,6 +231,8 @@ public partial class SaveOptionsDialogViewModel : ObservableRecipient, IDisposab
         CustomSubfolderNamingPatternValue = SettingsService.CustomSubfolderNamingPattern.GenerateResult(ScanOptions, false);
         SelectedSubfolderNamingPattern = SettingsService.SettingSubfolderNamingPattern;
 
+        CreateSubfolder = SettingsService.SettingUseSubfolder && Project is not PdfProject { TargetFolder: not null };
+
         IsSettingFileName = !IsHandlingMultipleFiles;
 
         // keep name if already present
