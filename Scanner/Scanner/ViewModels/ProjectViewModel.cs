@@ -53,7 +53,7 @@ partial class ProjectViewModel : ObservableRecipient, IDisposable
     public AsyncRelayCommand TryDeleteProjectAsyncCommand => new AsyncRelayCommand(TryDeleteProjectAsync);
     public AsyncRelayCommand TryCopyProjectOrPageAsyncCommand => new AsyncRelayCommand(TryCopyProjectOrPageAsync);
     public AsyncRelayCommand TryShareProjectOrPageAsyncCommand => new AsyncRelayCommand(TryShareProjectOrPageAsync);
-    public AsyncRelayCommand<AppInfo?> TryOpenWithAsyncCommand => new AsyncRelayCommand<AppInfo?>(TryOpenWithAsync);
+    public AsyncRelayCommand<OpenWithTarget?> TryOpenWithAsyncCommand => new AsyncRelayCommand<OpenWithTarget?>(TryOpenWithAsync);
     public AsyncRelayCommand TryCloseProjectAsyncCommand => new AsyncRelayCommand(TryCloseProjectAsync);
     public RelayCommand SelectPreviousPageCommand => new RelayCommand(SelectPreviousPage);
     public RelayCommand SelectNextPageCommand => new RelayCommand(SelectNextPage);
@@ -565,39 +565,39 @@ partial class ProjectViewModel : ObservableRecipient, IDisposable
         }
     }
 
-    private async Task TryOpenWithAsync(AppInfo? app)
+    private async Task TryOpenWithAsync(OpenWithTarget? target)
     {
         if (CurrentProject == null)
             return;
 
         if (CurrentProject is PdfProject pdfProject)
         {
-            if (await ProjectService.TryOpenWithProjectAsync(app) && app != null)
-                SettingsService.LastOpenWithAppPdf = app.AppUserModelId;
+            if (await ProjectService.TryOpenWithProjectAsync(target) && target != null)
+                SettingsService.LastOpenWithAppPdf = target.AppUserModelId;
         }
         if (CurrentProject is MultiFileProject)
         {
             if (ProjectService.SelectedPage == null)
                 return;
 
-            if (await ProjectService.TryOpenWithPageAsync(app, (ImagePage)ProjectService.SelectedPage) && app != null)
+            if (await ProjectService.TryOpenWithPageAsync(target, (ImagePage)ProjectService.SelectedPage) && target != null)
             {
                 switch (CurrentProject.Format)
                 {
                     case TargetFormat.JPG:
-                        SettingsService.LastOpenWithAppJpg = app.AppUserModelId;
+                        SettingsService.LastOpenWithAppJpg = target.AppUserModelId;
                         break;
                     case TargetFormat.PNG:
-                        SettingsService.LastOpenWithAppPng = app.AppUserModelId;
+                        SettingsService.LastOpenWithAppPng = target.AppUserModelId;
                         break;
                     case TargetFormat.BMP:
-                        SettingsService.LastOpenWithAppBmp = app.AppUserModelId;
+                        SettingsService.LastOpenWithAppBmp = target.AppUserModelId;
                         break;
                     case TargetFormat.SinglePagePDF:
-                        SettingsService.LastOpenWithAppPdf = app.AppUserModelId;
+                        SettingsService.LastOpenWithAppPdf = target.AppUserModelId;
                         break;
                     case TargetFormat.TIFF:
-                        SettingsService.LastOpenWithAppTiff = app.AppUserModelId;
+                        SettingsService.LastOpenWithAppTiff = target.AppUserModelId;
                         break;
                     case TargetFormat.None:
                         break;
@@ -616,16 +616,19 @@ partial class ProjectViewModel : ObservableRecipient, IDisposable
         IReadOnlyList<AppInfo> readOnlyList = await Windows.System.Launcher.FindFileHandlersAsync(fileExtension);
         foreach (AppInfo appInfo in readOnlyList)
         {
-            // resolve the display name right away, the app may become unavailable later on
-            string displayName;
+            // resolve everything needed right away and keep no reference to the AppInfo: it's a proxy to another
+            // process, so the app may become unavailable later on, and each call on it pumps messages on the UI thread
+            string appUserModelId, packageFamilyName, displayName;
             try
             {
+                appUserModelId = appInfo.AppUserModelId;
+                packageFamilyName = appInfo.PackageFamilyName;
                 displayName = appInfo.DisplayInfo.DisplayName;
             }
             catch (Exception exc)
             {
                 // app can't be queried, skip it
-                LogService?.Log.Warning(exc, "Unable to get the display name of an open with target, skipping it");
+                LogService?.Log.Warning(exc, "Unable to query an open with target, skipping it");
                 continue;
             }
 
@@ -639,13 +642,13 @@ partial class ProjectViewModel : ObservableRecipient, IDisposable
                 {
                     BitmapImage bmp = new BitmapImage();
                     await bmp.SetSourceAsync(content);
-                    result.Add(new OpenWithTarget(appInfo, displayName, bmp));
+                    result.Add(new OpenWithTarget(appUserModelId, packageFamilyName, displayName, bmp));
                 }
             }
             catch (Exception)
             {
                 // add without logo
-                result.Add(new OpenWithTarget(appInfo, displayName, null));
+                result.Add(new OpenWithTarget(appUserModelId, packageFamilyName, displayName, null));
             }
 
             if (result.Count >= 5) break;   // 5 apps max
@@ -869,9 +872,3 @@ partial class ProjectViewModel : ObservableRecipient, IDisposable
         });
     }
 }
-
-
-/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// MISCELLANEOUS ////////////////////////////////////////////////////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-public record OpenWithTarget(AppInfo AppInfo, string DisplayName, BitmapImage? Logo);

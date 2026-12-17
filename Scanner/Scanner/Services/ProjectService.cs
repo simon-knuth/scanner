@@ -873,20 +873,20 @@ internal partial class ProjectService : ObservableRecipient, IProjectService
         return true;
     }
 
-    public async Task<bool> TryOpenWithProjectAsync(AppInfo? app)
+    public async Task<bool> TryOpenWithProjectAsync(OpenWithTarget? target)
     {
         if (CurrentProject == null) return true;
         IsActionRunning = true;
-        LogService?.Log.Information("Opening the current project with another app ({UsesDefaultApp})", app == null);
+        LogService?.Log.Information("Opening the current project with another app ({UsesDefaultApp})", target == null);
 
         try
         {
             // open with project
             if (CurrentProject is PdfProject pdfProject)
             {
-                bool result = await pdfProject.TryOpenWithAsync(app);
+                bool result = await pdfProject.TryOpenWithAsync(target?.PackageFamilyName);
                 if (result)
-                    TrackOpenWithEvent(app);
+                    TrackOpenWithEvent(target);
                 return result;
             }
         }
@@ -906,20 +906,20 @@ internal partial class ProjectService : ObservableRecipient, IProjectService
         return true;
     }
 
-    public async Task<bool> TryOpenWithPageAsync(AppInfo? app, ImagePage page)
+    public async Task<bool> TryOpenWithPageAsync(OpenWithTarget? target, ImagePage page)
     {
         if (CurrentProject == null) return true;
         IsActionRunning = true;
-        LogService?.Log.Information("Opening a page with another app ({UsesDefaultApp})", app == null);
+        LogService?.Log.Information("Opening a page with another app ({UsesDefaultApp})", target == null);
 
         try
         {
             // open with page
             if (CurrentProject is MultiFileProject imageProject)
             {
-                bool result = await imageProject.TryOpenWithPageAsync(app, page);
+                bool result = await imageProject.TryOpenWithPageAsync(target?.PackageFamilyName, page);
                 if (result)
-                    TrackOpenWithEvent(app);
+                    TrackOpenWithEvent(target);
                 return result;
             }
         }
@@ -939,21 +939,12 @@ internal partial class ProjectService : ObservableRecipient, IProjectService
         return true;
     }
 
-    private void TrackOpenWithEvent(AppInfo? app)
+    private void TrackOpenWithEvent(OpenWithTarget? target)
     {
         Dictionary<string, string>? properties = null;
 
-        if (app != null)
-        {
-            try
-            {
-                properties = new Dictionary<string, string> { { "display_name", app.DisplayInfo.DisplayName } };
-            }
-            catch (Exception exc)
-            {
-                LogService?.Log.Warning(exc, "Unable to get the display name of the app that the file was opened with");
-            }
-        }
+        if (target != null)
+            properties = new Dictionary<string, string> { { "display_name", target.DisplayName } };
 
         SentryService?.TrackEvent(AnalyticsEvent.OpenWith, properties);
     }

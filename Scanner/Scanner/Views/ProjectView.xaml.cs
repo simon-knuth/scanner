@@ -890,7 +890,7 @@ public sealed partial class ProjectView : Page
             {
                 Text = target.DisplayName,
                 Command = ViewModel.TryOpenWithAsyncCommand,
-                CommandParameter = target.AppInfo,
+                CommandParameter = target,
             };
 
             // add logo
@@ -950,13 +950,13 @@ public sealed partial class ProjectView : Page
 
             OpenWithTarget? featuredApp = null;
             if (featuredAppId != null)
-                featuredApp = ViewModel.OpenWithTargets.FirstOrDefault(x => x.AppInfo.AppUserModelId == featuredAppId);
+                featuredApp = ViewModel.OpenWithTargets.FirstOrDefault(x => x.AppUserModelId == featuredAppId);
 
             if (featuredApp == null)
                 featuredApp = ViewModel.OpenWithTargets[0];
 
             parentItem.Text = string.Format(GetLocalized(Scanner.Resources.Strings.ResourcesExtension.KeyEnum.OpenWithApp), featuredApp.DisplayName);
-            parentItem.CommandParameter = featuredApp.AppInfo;
+            parentItem.CommandParameter = featuredApp;
 
             if (featuredApp.Logo != null)
             {

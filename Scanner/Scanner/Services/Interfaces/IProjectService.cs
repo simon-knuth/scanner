@@ -92,8 +92,8 @@ public interface IProjectService : INotifyPropertyChanged, INotifyPropertyChangi
     Task<bool> TryCopyProjectAsync();
     Task<bool> TryCopyPagesAsync(List<ImagePage> pages);
 
-    Task<bool> TryOpenWithProjectAsync(AppInfo? app);
-    Task<bool> TryOpenWithPageAsync(AppInfo? app, ImagePage page);
+    Task<bool> TryOpenWithProjectAsync(OpenWithTarget? target);
+    Task<bool> TryOpenWithPageAsync(OpenWithTarget? target, ImagePage page);
 
     Task<bool> TryShareProjectAsync();
     Task<bool> TrySharePagesAsync(List<ImagePage> pages);

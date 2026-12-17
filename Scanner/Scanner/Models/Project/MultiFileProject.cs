@@ -504,7 +504,7 @@ public partial class MultiFileProject : ProjectBase
         }
     }
 
-    public async Task<bool> TryOpenWithPageAsync(AppInfo? app, ImagePage page)
+    public async Task<bool> TryOpenWithPageAsync(string? packageFamilyName, ImagePage page)
     {
         // wait for save processes to end
         if (LatestSaveProcess != null && !LatestSaveProcess.Task.IsCompleted)
@@ -533,9 +533,9 @@ public partial class MultiFileProject : ProjectBase
 
             // construct launcher options
             Windows.System.LauncherOptions options = new();
-            if (app != null)
+            if (packageFamilyName != null)
             {
-                options.TargetApplicationPackageFamilyName = app.PackageFamilyName;
+                options.TargetApplicationPackageFamilyName = packageFamilyName;
             }
             else
             {

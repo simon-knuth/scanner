@@ -403,7 +403,7 @@ public partial class PdfProject : ProjectBase
         }
     }
 
-    public async Task<bool> TryOpenWithAsync(AppInfo? app)
+    public async Task<bool> TryOpenWithAsync(string? packageFamilyName)
     {
         // wait for save processes to end
         if (LatestSaveProcess != null && !LatestSaveProcess.Task.IsCompleted)
@@ -432,9 +432,9 @@ public partial class PdfProject : ProjectBase
 
             // construct launcher options
             Windows.System.LauncherOptions options = new();
-            if (app != null)
+            if (packageFamilyName != null)
             {
-                options.TargetApplicationPackageFamilyName = app.PackageFamilyName;
+                options.TargetApplicationPackageFamilyName = packageFamilyName;
             }
             else
             {
