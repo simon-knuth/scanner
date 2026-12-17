@@ -73,7 +73,13 @@ public partial class MultiFileProjectCreationData : IProjectCreationData
         {
             if (page is ImagePage imagePage)
             {
-                Pages.Add(new PageCreationData(imagePage.SourceFile, targetFileName ?? imagePage.FileNameInfo?.DesiredName, null, targetFolder ?? imagePage.TargetFolder,
+                // pages may come from a project of another format (conversion), so their names must carry this format's
+                // extension, which also decides the encoder used when saving
+                string? fileName = targetFileName ?? imagePage.FileNameInfo?.DesiredName;
+                if (fileName != null)
+                    fileName = Path.GetFileNameWithoutExtension(fileName) + TargetFormatToFileExtension(format);
+
+                Pages.Add(new PageCreationData(imagePage.SourceFile, fileName, null, targetFolder ?? imagePage.TargetFolder,
                     imagePage.BaseFilter, imagePage.Filter, imagePage.Brightness, imagePage.Contrast));
             }
         }
