@@ -123,7 +123,9 @@
                             <controls:SettingsExpander.Items>
                                 <controls:SettingsCard IsEnabled="{x:Bind ViewModel.SettingsService.SettingSaveLocationType, Mode=OneWay, Converter={StaticResource EnumIntComparisonConverter}, ConverterParameter=1}">
                                     <controls:SettingsCard.Header>
-                                        <TextBlock Text="{x:Bind ViewModel.FixedSaveLocationPath, Mode=OneWay}" Margin="-8,-4,-8,-4" Padding="8,4,8,4" IsTextSelectionEnabled="True" Style="{StaticResource CaptionTextBlockStyle}" />
+                                        <Button x:Name="ButtonShowFolderInFileExplorer" Style="{StaticResource MutedButtonStyle}" Margin="-8,-4,-8,-4" Padding="8" ToolTipService.ToolTip="{x:Bind strings:Resources.ShowInFileExplorer}" AutomationProperties.Name="{x:Bind strings:Resources.ShowInFileExplorer}" Click="ButtonShowFolderInFileExplorer_Click">
+                                            <TextBlock Text="{x:Bind ViewModel.FixedSaveLocationPath, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" />
+                                        </Button>
                                     </controls:SettingsCard.Header>
 
                                     <controls:SettingsCard.Content>

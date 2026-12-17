@@ -16,6 +16,7 @@ using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Foundation;
 using Windows.Foundation.Collections;
+using Windows.System;
 
 
 namespace Scanner.Views.Settings;
@@ -83,5 +84,20 @@ public sealed partial class SettingsViewGeneral : SettingsPage
     {
         TeachingTipAIDisclaimer.Target = HyperlinkButtonAIDisclaimer;
         TeachingTipAIDisclaimer.IsOpen = true;
+    }
+
+    private async void ButtonShowFolderInFileExplorer_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel?.FixedSaveLocationPath is null)
+            return;
+
+        try
+        {
+            await Launcher.LaunchFolderPathAsync(ViewModel.FixedSaveLocationPath);
+        }
+        catch (Exception)
+        {
+            
+        }
     }
 }
