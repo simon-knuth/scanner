@@ -48,6 +48,11 @@ public partial class MultiFileProjectSnapshot : IProjectSnapshot
     /// </remarks>
     public Dictionary<IProjectPage, MultiFileProjectSnapshotPage> Pages { get; private set; } = new();
 
+    /// <summary>
+    /// The error that stopped <see cref="TrySaveAsync"/> before it saved every page, if any.
+    /// </summary>
+    public Exception? SaveError { get; private set; }
+
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     // CONSTRUCTORS / FACTORIES /////////////////////////////////////////////////////////////////////////////////////////////
@@ -92,22 +97,27 @@ public partial class MultiFileProjectSnapshot : IProjectSnapshot
                 }
                 else if (((IProjectSnapshotPage)page.Value).RequiresRasterPass || FileExtensionToTargetFormat(page.Value.SourceFile.FileType) != Format)
                 {
-                    // encoding necessary ~> prepare file
+                    // encoding necessary ~> prepare file, releasing its lock, which can't be written through
+                    StorageFile targetFile;
                     if (page.Value.TargetFile == null)
                     {
-                        StorageFile file = await page.Value.TargetFolder.CreateFileAsync(page.Value.DesiredFileName, CreationCollisionOption.GenerateUniqueName);
-                        generatedTargetFile = new(file, await file.OpenAsync(FileAccessMode.ReadWrite, StorageOpenOptions.AllowOnlyReaders));
+                        targetFile = await page.Value.TargetFolder.CreateFileAsync(page.Value.DesiredFileName, CreationCollisionOption.GenerateUniqueName);
                     }
                     else
                     {
-                        generatedTargetFile = page.Value.TargetFile;
+                        targetFile = page.Value.TargetFile.File;
+                        page.Value.TargetFile.FileStream.Dispose();
                     }
 
                     // perform decoding and encoding
                     await uiDispatcherQueue.RunOnThreadAndWaitAsync(DispatcherQueuePriority.Low, async () =>
                     {
                         using (IRandomAccessStream sourceStream = await page.Value.SourceFile.OpenAsync(FileAccessMode.Read))
+                        using (IRandomAccessStream targetStream = await targetFile.OpenAsync(FileAccessMode.ReadWrite, StorageOpenOptions.AllowOnlyReaders))
                         {
+                            // replace any previous content entirely
+                            targetStream.Size = 0;
+
                             BitmapPropertySet propertySet = new BitmapPropertySet();
                             if (Format == TargetFormat.JPG)
                             {
@@ -115,7 +125,7 @@ public partial class MultiFileProjectSnapshot : IProjectSnapshot
                                 propertySet.Add("ImageQuality", new BitmapTypedValue(jpegQuality, Windows.Foundation.PropertyType.Single));
                             }
 
-                            BitmapEncoder encoder = await BitmapEncoder.CreateAsync(ProjectBase.GetBitmapEncoderIdForFile(generatedTargetFile.File), generatedTargetFile.FileStream, propertySet);
+                            BitmapEncoder encoder = await BitmapEncoder.CreateAsync(ProjectBase.GetBitmapEncoderIdForFile(targetFile), targetStream, propertySet);
 
                             if (((IProjectSnapshotPage)page.Value).RequiresRasterPass)
                             {
@@ -130,8 +140,10 @@ public partial class MultiFileProjectSnapshot : IProjectSnapshot
                                 encoder.SetSoftwareBitmap(softwareBitmap);
                                 await encoder.FlushAsync();
                             }
-                        }                                
+                        }
                     });
+
+                    generatedTargetFile = await FileHandle.LockAsync(targetFile);
                 }
                 else
                 {
@@ -144,12 +156,12 @@ public partial class MultiFileProjectSnapshot : IProjectSnapshot
                         if (file.Name != page.Value.DesiredFileName)
                             await file.RenameAsync(page.Value.DesiredFileName, NameCollisionOption.GenerateUniqueName);
 
-                        generatedTargetFile = new(file, await file.OpenAsync(FileAccessMode.ReadWrite, StorageOpenOptions.AllowOnlyReaders));
+                        generatedTargetFile = await FileHandle.LockAsync(file);
                     }
                     else
                     {
                         StorageFile file = await page.Value.SourceFile.CopyAsync(page.Value.TargetFolder, page.Value.DesiredFileName, NameCollisionOption.GenerateUniqueName);
-                        generatedTargetFile = new(file, await file.OpenAsync(FileAccessMode.ReadWrite, StorageOpenOptions.AllowOnlyReaders));
+                        generatedTargetFile = await FileHandle.LockAsync(file);
                     }
                 }
                 result.Add(page.Key, generatedTargetFile);
@@ -158,6 +170,7 @@ public partial class MultiFileProjectSnapshot : IProjectSnapshot
         catch (Exception exc)
         {
             LogService?.Log.Error(exc, "Failed to save images to target folder");
+            SaveError = exc;
         }
 
         return result;

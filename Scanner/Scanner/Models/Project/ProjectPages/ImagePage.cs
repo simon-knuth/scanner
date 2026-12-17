@@ -213,7 +213,7 @@ public partial class ImagePage : ObservableObject, IProjectPage
         // get target file
         FileHandle? target = null;
         if (targetFile != null)
-            target = new(targetFile, await targetFile.OpenAsync(FileAccessMode.ReadWrite, StorageOpenOptions.AllowOnlyReaders));
+            target = await FileHandle.LockAsync(targetFile);
 
         // create ImagePage
         try

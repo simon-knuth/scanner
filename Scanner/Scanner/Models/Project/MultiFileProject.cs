@@ -159,7 +159,7 @@ public partial class MultiFileProject : ProjectBase
         LatestSaveProcess = saveProcess;
 
         // save
-        bool success = await SaveInternalAsync(saveAs, [.. Pages], saveProcess, uiDispatcherQueue);
+        bool success = await SaveInternalAsync(saveAs, [.. Pages], isUserInitiated, saveProcess, uiDispatcherQueue);
         await saveProcess.Task;
 
         // analytics (user-initiated saves only)
@@ -187,7 +187,7 @@ public partial class MultiFileProject : ProjectBase
         LatestSaveProcess = saveProcess;
 
         // save (always a user-initiated "save as current page")
-        bool success = await SaveInternalAsync(true, [page], saveProcess, uiDispatcherQueue);
+        bool success = await SaveInternalAsync(true, [page], isUserInitiated: true, saveProcess, uiDispatcherQueue);
 
         // wait for the result to be applied on the UI thread (IsSaving, IsSaved), so that callers can act on it right away
         await saveProcess.Task;
@@ -199,7 +199,7 @@ public partial class MultiFileProject : ProjectBase
         return success;
     }
 
-    private async Task<bool> SaveInternalAsync(bool saveAs, List<IProjectPage> pages, TaskCompletionSource<bool> saveProcess, DispatcherQueue uiDispatcherQueue)
+    private async Task<bool> SaveInternalAsync(bool saveAs, List<IProjectPage> pages, bool isUserInitiated, TaskCompletionSource<bool> saveProcess, DispatcherQueue uiDispatcherQueue)
     {
         bool success = false;
         await Task.Run(async () =>
@@ -354,7 +354,7 @@ public partial class MultiFileProject : ProjectBase
 
                     // process save result
                     if (pageSaves.Count == 0)
-                        throw new ApplicationException("Failed to save project (no files saved)");
+                        throw new ApplicationException("Failed to save project (no files saved)", snapshot.SaveError);
 
                     // update target files
                     await projectObjectSemaphore.WaitAsync();
@@ -382,6 +382,10 @@ public partial class MultiFileProject : ProjectBase
 
                     projectFolderSemaphore.Release();
                     holdsProjectFolderSemaphore = false;
+
+                    // fail if any page wasn't saved, having adopted the files of those that were, so the project stays unsaved
+                    if (snapshot.SaveError != null)
+                        throw new ApplicationException("Failed to save project (not all files saved)", snapshot.SaveError);
                 }
 
                 // apply file name
@@ -398,7 +402,7 @@ public partial class MultiFileProject : ProjectBase
                             {
                                 imagePage.TargetFile!.FileStream.Dispose();
                                 await imagePage.TargetFile.File.RenameAsync(imagePage.FileNameInfo.DesiredName, NameCollisionOption.GenerateUniqueName);
-                                imagePage.TargetFile = new(imagePage.TargetFile.File, await imagePage.TargetFile.File.OpenAsync(FileAccessMode.ReadWrite, StorageOpenOptions.AllowOnlyReaders));
+                                imagePage.TargetFile = await FileHandle.LockAsync(imagePage.TargetFile.File);
                                 await imagePage.FileNameInfo.UpdateNamesAsync(imagePage.TargetFile.File.Name, imagePage.TargetFile.File.Name, false, uiDispatcherQueue);
                             }
                         }
@@ -406,8 +410,14 @@ public partial class MultiFileProject : ProjectBase
                 });
 
                 success = true;
+                hasReportedFileInUse = false;
                 projectObjectSemaphore.Release();
                 holdsProjectObjectSemaphore = false;
+            }
+            catch (Exception exc) when (exc.IsFileInUse())
+            {
+                // tell the user rather than throw, so anyone waiting just learns that the project didn't get saved
+                ReportFileInUse(exc, isUserInitiated);
             }
             catch (Exception exc)
             {

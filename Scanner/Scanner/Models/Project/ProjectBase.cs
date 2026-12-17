@@ -140,6 +140,9 @@ public abstract partial class ProjectBase : ObservableRecipient
 
     protected bool saveProcessWaitingToStart;
 
+    // whether the user has been told that a file is open in another app since the last successful save (see ReportFileInUse)
+    protected bool hasReportedFileInUse;
+
     protected SemaphoreSlim saveSemaphore = new(1, 1);                // needed to run a save process
 
     protected SemaphoreSlim projectObjectSemaphore = new(1, 1);       // needed to modify the Project object
@@ -236,6 +239,27 @@ public abstract partial class ProjectBase : ObservableRecipient
             { "sub_folder_pattern", SettingsService.SettingSubfolderNamingPattern.ToString() },
             { "file_pattern", SettingsService.SettingFileNamingPattern.ToString() },
         });
+    }
+
+    /// <summary>
+    /// Tells the user that the project couldn't be saved because one of its files is open in another app: a viewer that doesn't
+    /// share a file with writers keeps us from replacing it. Saves report this instead of throwing, as a save command would crash
+    /// the app with it. Auto-saves keep retrying on their own, so for them the user is only told once until a save succeeds.
+    /// </summary>
+    protected void ReportFileInUse(Exception exc, bool isUserInitiated)
+    {
+        LogService?.Log.Warning(exc, "Failed to save, as another app has a file open");
+
+        if (isUserInitiated || !hasReportedFileInUse)
+        {
+            hasReportedFileInUse = true;
+            Messenger.Send(new ShowInAppNotificationMessage(new CommunityToolkit.WinUI.Behaviors.Notification
+            {
+                Title = Resources.Strings.Resources.SaveFailedFileInUseHeading,
+                Message = Resources.Strings.Resources.SaveFailedFileInUseBody,
+                Severity = InfoBarSeverity.Error
+            }));
+        }
     }
 
 
@@ -358,7 +382,7 @@ public abstract partial class ProjectBase : ObservableRecipient
                 foreach (ImagePage insertion in insertions.OrderBy(x => x.Index))
                 {
                     if (insertion.TargetFile != null)
-                        insertion.TargetFile = new(insertion.TargetFile.File, await insertion.TargetFile.File.OpenAsync(FileAccessMode.ReadWrite, StorageOpenOptions.AllowOnlyReaders));
+                        insertion.TargetFile = await FileHandle.LockAsync(insertion.TargetFile.File);
 
                     Pages.Insert(insertion.Index, insertion);
                     insertedPages.Add(insertion);
@@ -496,7 +520,7 @@ public abstract partial class ProjectBase : ObservableRecipient
                 {
                     try
                     {
-                        page.TargetFile = new(page.TargetFile!.File, await page.TargetFile.File.OpenAsync(FileAccessMode.ReadWrite, StorageOpenOptions.AllowOnlyReaders));
+                        page.TargetFile = await FileHandle.LockAsync(page.TargetFile!.File);
                     }
                     catch (Exception rollbackExc)
                     {
@@ -1398,6 +1422,20 @@ public abstract partial class ProjectBase : ObservableRecipient
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // MISCELLANEOUS ////////////////////////////////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-public record FileHandle(StorageFile File, IRandomAccessStream FileStream);
+/// <summary>
+/// A lock on an output file: other apps can still read the file, but can't write, rename or delete it. Never write through
+/// <see cref="FileStream"/>; to write the file, dispose the stream, write through a stream of your own, then lock it again.
+/// </summary>
+public record FileHandle(StorageFile File, IRandomAccessStream FileStream)
+{
+    /// <summary>
+    /// Locks <paramref name="file"/>. The share mode alone keeps other apps from changing the file; the lock holds read access only
+    /// because an app opening the file to view it usually doesn't share it with writers, so it fails with a sharing violation
+    /// while we hold write access.
+    /// </summary>
+    public static async Task<FileHandle> LockAsync(StorageFile file)
+        => new(file, await file.OpenAsync(FileAccessMode.Read, StorageOpenOptions.AllowOnlyReaders));
+}
+
 public record ProjectFileInsertion(StorageFile File, int Index, string? FileName, StorageFolder? TargetFolder, ImageFilter BaseFilter, ImageFilter Filter, int Brightness, int Contrast, IReadOnlyList<InkStroke>? InkStrokes = null);
 public record AppliedCrop(ImagePage Page, StorageFile PreviousFile, uint PreviousWidth, uint PreviousHeight);

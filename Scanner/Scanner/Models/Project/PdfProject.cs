@@ -87,7 +87,7 @@ public partial class PdfProject : ProjectBase
         {
             if (pages[0] is PdfPage)
             {
-                project.SourceFile = project.TargetFile = new(creationData.Pages[0].File, await creationData.Pages[0].File.OpenAsync(FileAccessMode.ReadWrite, StorageOpenOptions.AllowOnlyReaders));
+                project.SourceFile = project.TargetFile = await FileHandle.LockAsync(creationData.Pages[0].File);
                 await project.GeneratePagePreviewsAsync([.. pages.Cast<PdfPage>()], uiDispatcherQueue);
             }
             else
@@ -159,7 +159,7 @@ public partial class PdfProject : ProjectBase
         LatestSaveProcess = saveProcess;
 
         // save
-        bool success = await SaveInternalAsync(saveAs, saveProcess, uiDispatcherQueue);
+        bool success = await SaveInternalAsync(saveAs, isUserInitiated, saveProcess, uiDispatcherQueue);
         await saveProcess.Task;
 
         // analytics (user-initiated saves only)
@@ -169,7 +169,7 @@ public partial class PdfProject : ProjectBase
         return success;
     }
 
-    private async Task<bool> SaveInternalAsync(bool saveAs, TaskCompletionSource<bool> saveProcess, DispatcherQueue uiDispatcherQueue)
+    private async Task<bool> SaveInternalAsync(bool saveAs, bool isUserInitiated, TaskCompletionSource<bool> saveProcess, DispatcherQueue uiDispatcherQueue)
     {
         bool success = false;
         await Task.Run(async () =>
@@ -312,13 +312,19 @@ public partial class PdfProject : ProjectBase
                     {
                         TargetFile.FileStream.Dispose();
                         await TargetFile.File.RenameAsync(FileNameInfo!.DesiredName, NameCollisionOption.GenerateUniqueName);
-                        TargetFile = new(TargetFile.File, await TargetFile.File.OpenAsync(FileAccessMode.ReadWrite, StorageOpenOptions.AllowOnlyReaders));
+                        TargetFile = await FileHandle.LockAsync(TargetFile.File);
                         await FileNameInfo!.UpdateNamesAsync(TargetFile.File.Name, TargetFile.File.Name, false, uiDispatcherQueue);
                         hasFileNameBeenApplied = true;
                     }
                 });
 
                 success = true;
+                hasReportedFileInUse = false;
+            }
+            catch (Exception exc) when (exc.IsFileInUse())
+            {
+                // tell the user rather than throw, so anyone waiting just learns that the project didn't get saved
+                ReportFileInUse(exc, isUserInitiated);
             }
             catch (Exception exc)
             {
@@ -638,11 +644,16 @@ public partial class PdfProject : ProjectBase
             {
                 await generatedFile.MoveAsync(targetFolder, desiredFileName, NameCollisionOption.GenerateUniqueName);
             }
-            result.Add(pages.Keys.First(), new(generatedFile, await generatedFile.OpenAsync(FileAccessMode.ReadWrite, StorageOpenOptions.AllowOnlyReaders)));
+            result.Add(pages.Keys.First(), await FileHandle.LockAsync(generatedFile));
         }
         catch (Exception exc)
         {
             LogService?.Log.Error(exc, "Failed to save PDF to target folder");
+
+            // replacing the existing file fails while another app has it open, so let the save tell the user (exports only write
+            // new files and rely on this method not throwing)
+            if (targetFile != null && exc.IsFileInUse())
+                throw;
         }
 
         return result;
