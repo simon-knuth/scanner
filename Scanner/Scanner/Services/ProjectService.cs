@@ -547,6 +547,9 @@ internal partial class ProjectService : ObservableRecipient, IProjectService
 
     private static string GetScanErrorNotificationMessage(Exception exc)
     {
+        if (exc is ScanAreaNotSupportedException)
+            return GetLocalized(Resources.Strings.ResourcesExtension.KeyEnum.ScanAreaNotSupportedBody);
+
         if (!string.IsNullOrEmpty(exc.Message) && exc is COMException comException)
         {
             switch (comException.HResult)

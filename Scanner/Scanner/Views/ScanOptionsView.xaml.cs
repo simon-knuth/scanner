@@ -636,6 +636,7 @@ public sealed partial class ScanOptionsView : Page
 
                     OnPropertyChanged(nameof(ScanOptions));
 
+                    UpdatePaperSizeItemsAvailability();
                     ApplyScanAreaToComboBox(ScanOptions.ScanArea);
                 });
                 break;
@@ -693,6 +694,7 @@ public sealed partial class ScanOptionsView : Page
                     OnPropertyChanged(nameof(MaxScanArea));
                     OnPropertyChanged(nameof(IsScanAreaSelectionVisible));
                     OnPropertyChanged(nameof(IsScanAreaAlignmentVisible));
+                    UpdatePaperSizeItemsAvailability();
                 });
                 break;
             case nameof(ScanOptions.ColorMode):
@@ -1055,8 +1057,24 @@ public sealed partial class ScanOptionsView : Page
         }
     }
 
+    private void UpdatePaperSizeItemsAvailability()
+    {
+        if (ComboBoxScanArea == null)
+            return;
+
+        IScanningDevice? scanner = ScanOptions?.Scanner;
+        bool isFeeder = ScanOptions?.SourceMode == ScannerSource.Feeder;
+
+        foreach (object item in ComboBoxScanArea.Items)
+        {
+            if (item is ComboBoxItem comboBoxItem && comboBoxItem.Tag is PaperSize paperSize)
+                comboBoxItem.IsEnabled = !isFeeder || scanner == null || scanner.IsFeederPaperSizeSupported(paperSize);
+        }
+    }
+
     private void ComboBoxScanArea_Loading(FrameworkElement sender, object args)
     {
+        UpdatePaperSizeItemsAvailability();
         ApplyScanAreaToComboBox(ViewModel.ScanOptions.ScanArea);
     }
 

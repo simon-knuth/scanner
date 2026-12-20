@@ -146,8 +146,9 @@ public abstract class ScanOptionsSnapshot
                 options.Resolution = match;
         }
 
-        // ScanArea: the Auto source has no selectable area, and an auto-crop area is only valid
-        // when the device supports that crop mode for the effective source.
+        // ScanArea: the Auto source has no selectable area, and the other areas are only valid if the
+        // device can take them for the effective source. The snapshot may come from another scanner
+        // (templates) or another source (when the saved one is no longer allowed).
         options.ScanArea = effectiveSource == ScannerSource.Auto ? null : ScanAreaKind switch
         {
             Scanner.Data.ScanAreaKind.AutoCrop when AutoCropMode.HasValue
@@ -155,6 +156,7 @@ public abstract class ScanOptionsSnapshot
                 => new AutoCropArea { AutoCropMode = AutoCropMode.Value },
 
             Scanner.Data.ScanAreaKind.PaperSize when PaperSize.HasValue
+                                                 && IsPaperSizeAllowed(scanner, effectiveSource, PaperSize.Value)
                                                  && PaperSizeCorner.HasValue
                                                  && PaperSizeOrientation.HasValue
                                                  && Enum.IsDefined(PaperSizeOrientation.Value)
@@ -169,6 +171,9 @@ public abstract class ScanOptionsSnapshot
                                                          && PreviewSelectionY.HasValue
                                                          && PreviewSelectionWidth.HasValue
                                                          && PreviewSelectionHeight.HasValue
+                                                         && IsPreviewSelectionAllowed(scanner, effectiveSource,
+                                                             PreviewSelectionX.Value, PreviewSelectionY.Value,
+                                                             PreviewSelectionWidth.Value, PreviewSelectionHeight.Value)
                 => new PreviewSelectionArea(new Rect(
                     PreviewSelectionX.Value,
                     PreviewSelectionY.Value,
@@ -242,6 +247,52 @@ public abstract class ScanOptionsSnapshot
             ScannerAutoCropMode.Disabled => single || multi,
             _ => false
         };
+    }
+
+    private static bool IsPaperSizeAllowed(IScanningDevice scanner, ScannerSource source, PaperSize paperSize)
+    {
+        // the UI never offers Custom, and a value this version doesn't know can't be scanned
+        if (paperSize == Scanner.Helpers.PaperSize.Custom || !Enum.IsDefined(paperSize))
+            return false;
+
+        return source switch
+        {
+            // the flatbed crops a paper size that doesn't fit to its maximum area, as when chosen in the UI
+            ScannerSource.Flatbed => true,
+            // the feeder rejects page sizes it doesn't support
+            ScannerSource.Feeder => scanner.IsFeederPaperSizeSupported(paperSize),
+            _ => false
+        };
+    }
+
+    private static bool IsPreviewSelectionAllowed(IScanningDevice scanner, ScannerSource source, double x, double y, double width, double height)
+    {
+        Size minScanArea, maxScanArea;
+        switch (source)
+        {
+            case ScannerSource.Flatbed:
+                minScanArea = scanner.FlatbedMinScanArea;
+                maxScanArea = scanner.FlatbedMaxScanArea;
+                break;
+            case ScannerSource.Feeder:
+                minScanArea = scanner.FeederMinScanArea;
+                maxScanArea = scanner.FeederMaxScanArea;
+                break;
+            default:
+                return false;
+        }
+
+        if (!double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(width) || !double.IsFinite(height))
+            return false;
+
+        // the preview dialog limits a selection to the source's scan area, but one saved for another
+        // scanner or source may not fit this one (in inches, with a little slack for rounding)
+        const double tolerance = 0.01;
+        return x >= 0 && y >= 0
+            && width + tolerance >= minScanArea.Width
+            && height + tolerance >= minScanArea.Height
+            && x + width <= maxScanArea.Width + tolerance
+            && y + height <= maxScanArea.Height + tolerance;
     }
 
     /// <summary>

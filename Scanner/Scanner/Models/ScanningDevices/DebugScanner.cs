@@ -90,6 +90,8 @@ public partial class DebugScanner : IScanningDevice
 
     public Size FeederMinScanArea { get; } = new Size(3, 3);
     public Size FeederMaxScanArea { get; } = new Size(9, 13);
+
+    public IReadOnlyList<Helpers.PaperSize>? FeederPaperSizes { get; } = [Helpers.PaperSize.A4, Helpers.PaperSize.A5, Helpers.PaperSize.AnsiA];
     #endregion
 
 

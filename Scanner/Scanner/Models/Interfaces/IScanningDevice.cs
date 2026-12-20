@@ -15,6 +15,7 @@ using Windows.Devices.Scanners;
 using Windows.Storage;
 using Windows.Foundation;
 using Microsoft.UI.Dispatching;
+using Scanner.Helpers;
 
 namespace Scanner.Models.Interfaces;
 
@@ -76,6 +77,9 @@ public interface IScanningDevice
 
     public Size FeederMinScanArea { get; }
     public Size FeederMaxScanArea { get; }
+
+    public IReadOnlyList<PaperSize>? FeederPaperSizes { get; }
+    public bool IsFeederPaperSizeSupported(PaperSize paperSize) => FeederPaperSizes?.Contains(paperSize) ?? true;
     #endregion
 
     #region Scan properties overview

@@ -245,6 +245,7 @@ internal static class LogDestructuringExtensions
                 Grayscale = s.IsGrayscaleAllowedInAnyMode,
                 Monochrome = s.IsMonochromeAllowedInAnyMode,
                 AutoColor = s.IsAutoColorAllowedInAnyMode,
+                FeederPaperSizes = s.FeederPaperSizes,
             })
             // The options chosen for a scan.
             .Destructure.ByTransforming<ScanOptions>(o => new

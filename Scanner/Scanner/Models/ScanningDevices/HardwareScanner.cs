@@ -103,6 +103,8 @@ internal partial class HardwareScanner : IScanningDevice
 
     public Size FeederMinScanArea { get; private set; }
     public Size FeederMaxScanArea { get; private set; }
+
+    public IReadOnlyList<PaperSize>? FeederPaperSizes { get; private set; }
     #endregion
 
 
@@ -274,6 +276,8 @@ internal partial class HardwareScanner : IScanningDevice
 
                 FeederMinScanArea = device.FeederConfiguration.MinScanArea;
                 FeederMaxScanArea = device.FeederConfiguration.MaxScanArea;
+
+                FeederPaperSizes = GenerateFeederPaperSizes(device.FeederConfiguration);
             }
         }
 
@@ -506,7 +510,7 @@ internal partial class HardwareScanner : IScanningDevice
                     }
                     catch (Exception exc)
                     {
-                        throw new ArgumentException("Selected scan area is invalid", exc);
+                        throw new ScanAreaNotSupportedException("Selected scan area is invalid", exc);
                     }
                 }
                 else
@@ -541,13 +545,16 @@ internal partial class HardwareScanner : IScanningDevice
                 // scan area
                 if (scanOptions.ScanArea is PaperSizeArea paperSizeArea)
                 {
+                    if (FeederPaperSizes != null && !FeederPaperSizes.Contains(paperSizeArea.PaperSize))
+                        throw new ScanAreaNotSupportedException($"Feeder doesn't support paper size {paperSizeArea.PaperSize}");
+
                     try
                     {
                         imageScanner.FeederConfiguration.PageSize = paperSizeArea.PaperSize.ToPrintMediaSize();
                     }
                     catch (Exception exc)
                     {
-                        throw new ArgumentException("Selected scan area is invalid", exc);
+                        throw new ScanAreaNotSupportedException("Selected scan area is invalid", exc);
                     }
                 }
                 else if (scanOptions.ScanArea is RectScanArea rectScanRegionFeeder)
@@ -558,7 +565,7 @@ internal partial class HardwareScanner : IScanningDevice
                     }
                     catch (Exception exc)
                     {
-                        throw new ArgumentException("Selected scan area is invalid", exc);
+                        throw new ScanAreaNotSupportedException("Selected scan area is invalid", exc);
                     }
                 }
                 else
@@ -617,6 +624,34 @@ internal partial class HardwareScanner : IScanningDevice
             case ScannerSource.None:
             default:
                 throw new ArgumentException("Can't apply scan options without source mode");
+        }
+    }
+
+    private List<PaperSize>? GenerateFeederPaperSizes(ImageScannerFeederConfiguration config)
+    {
+        try
+        {
+            // the app never sets the feeder's orientation, so the driver's current one applies
+            var orientation = config.PageOrientation;
+
+            List<PaperSize> result = Enum.GetValues<PaperSize>()
+                .Where(paperSize => paperSize != PaperSize.Custom
+                    && config.IsPageSizeSupported(paperSize.ToPrintMediaSize(), orientation))
+                .ToList();
+
+            if (result.Count == 0)
+            {
+                // more likely a driver that doesn't report page sizes than a feeder that takes none of these
+                LogService?.Log.Warning("Feeder reports none of the paper sizes as supported, not restricting them");
+                return null;
+            }
+
+            return result;
+        }
+        catch (Exception exc)
+        {
+            LogService?.Log.Warning(exc, "Failed to determine supported paper sizes for feeder");
+            return null;
         }
     }
 

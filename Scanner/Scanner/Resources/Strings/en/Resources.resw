@@ -2242,4 +2242,8 @@ Rest assured that your scans are never included in these reports.</value>
     <value>Another app has the file open. Close it there, then save again.</value>
     <comment>The message of the error shown when changes couldn't be saved because another app has the file open.</comment>
   </data>
+  <data name="ScanAreaNotSupportedBody" xml:space="preserve">
+    <value>The scanner doesn't support the selected scan area. Choose another one, then scan again.</value>
+    <comment>The message of the error shown when a scan failed because the scanner rejected the selected scan area (e.g. a paper size its feeder doesn't support).</comment>
+  </data>
 </root>

@@ -499,6 +499,12 @@ partial class ScanOptionsViewModel : ObservableRecipient, IDisposable
                 {
                     ScanOptions.ScanArea = null;
                 }
+                else if (ScanOptions.ScanArea is PaperSizeArea paperSizeAreaFeeder
+                    && !ScanOptions.Scanner.IsFeederPaperSizeSupported(paperSizeAreaFeeder.PaperSize))
+                {
+                    // e.g. A3 chosen for the flatbed, which the feeder would reject
+                    ScanOptions.ScanArea = null;
+                }
                 break;
         }
     }
