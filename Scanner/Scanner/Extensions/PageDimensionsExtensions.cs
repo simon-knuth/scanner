@@ -18,7 +18,7 @@ public static class PageDimensionsExtensions
     /// </summary>
     private static readonly Dictionary<PaperSize, Rect> PaperSizes = new()
     {
-        { PaperSize.A3, new(0 , 0, 297, 320) },
+        { PaperSize.A3, new(0 , 0, 297, 420) },
         { PaperSize.A4, new(0 , 0, 210, 297) },
         { PaperSize.A5, new(0 , 0, 148, 210) },
         { PaperSize.AnsiA, new(0 , 0, 216, 279) },
