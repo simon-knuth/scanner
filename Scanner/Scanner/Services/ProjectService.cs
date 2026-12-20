@@ -658,9 +658,6 @@ internal partial class ProjectService : ObservableRecipient, IProjectService
         IsScanProcessRunning = true;
         activeScanningDevice = scanOptions.Scanner;
 
-        if (SettingsService.SettingRememberScanOptions)
-            await KnownScannersService.RecordScannerUsageAsync(scanOptions.Scanner, scanOptions);
-
         await AppDataService.EmptyFolderAsync(AppDataService.IncomingFolder);
         IReadOnlyList<StorageFile> files = [];
         Stopwatch scanStopwatch = Stopwatch.StartNew();
@@ -695,6 +692,9 @@ internal partial class ProjectService : ObservableRecipient, IProjectService
         }
 
         LogService?.Log.Information("Scan completed with {PageCount} page(s) in {DurationMs:F0}ms", files.Count, scanStopwatch.Elapsed.TotalMilliseconds);
+
+        if (SettingsService.SettingRememberScanOptions)
+            await KnownScannersService.RecordScannerUsageAsync(scanOptions.Scanner, scanOptions);
 
         SettingsService.ScanNumber++;
 
